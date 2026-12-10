@@ -1,6 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk.Razor">
   <PropertyGroup>
-    <TargetFramework>net10.0</TargetFramework>
+    <TargetFramework>net11.0</TargetFramework>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <StaticWebAssetBasePath>/</StaticWebAssetBasePath>
@@ -13,7 +13,7 @@
     <Product>TrueCopy for Umbraco</Product>
     <Title>TrueCopy for Umbraco</Title>
     <Description>Umbraco's built-in Copy duplicates a subtree but copies property values verbatim, so every Content Picker, Multinode Treepicker, Multi URL Picker and rich-text internal link in the copies still points at the original pages. TrueCopy adds a True Copy action that performs the copy and then repoints every internal link whose target was itself part of the copy. Links pointing outside the copy are left alone but are counted and listed afterwards, because that is the one thing an editor cannot see for themselves. Custom property editors can be supported by implementing ILinkRewriter.</Description>
-    <PackageTags>umbraco umbraco-marketplace umbraco-package umbraco-18 backoffice copy duplicate links content-tree</PackageTags>
+    <PackageTags>umbraco umbraco-marketplace umbraco-package umbraco-19 backoffice copy duplicate links content-tree</PackageTags>
     <PackageIcon>icon.png</PackageIcon>
     <PackageReadmeFile>README.md</PackageReadmeFile>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
@@ -23,10 +23,10 @@
 
   <!-- Per-project - with versions -->
   <ItemGroup>
-    <PackageReference Include="Umbraco.Cms.Api.Common" Version="[18.2.0,19.0.0)" />
-    <PackageReference Include="Umbraco.Cms.Api.Management" Version="[18.2.0,19.0.0)" />
-    <PackageReference Include="Umbraco.Cms.Web.Common" Version="[18.2.0,19.0.0)" />
-    <PackageReference Include="Umbraco.Cms.Web.Website" Version="[18.2.0,19.0.0)" />
+    <PackageReference Include="Umbraco.Cms.Api.Common" Version="[19.0.0,20.0.0)" />
+    <PackageReference Include="Umbraco.Cms.Api.Management" Version="[19.0.0,20.0.0)" />
+    <PackageReference Include="Umbraco.Cms.Web.Common" Version="[19.0.0,20.0.0)" />
+    <PackageReference Include="Umbraco.Cms.Web.Website" Version="[19.0.0,20.0.0)" />
 
     <!--
       Microsoft.AspNetCore.OpenApi is available transitively from the Umbraco packages above, but we
@@ -41,7 +41,7 @@
       their types directly - only Microsoft.AspNetCore.OpenApi / Microsoft.OpenApi types are
       referenced in the composer.
     -->
-    <PackageReference Include="Microsoft.AspNetCore.OpenApi" Version="10.0.12" />
+    <PackageReference Include="Microsoft.AspNetCore.OpenApi" Version="11.0.1" />
   </ItemGroup>
 
   <ItemGroup>
