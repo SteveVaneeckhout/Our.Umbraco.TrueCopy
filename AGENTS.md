@@ -56,7 +56,9 @@ dotnet run --project src/Cms
 
 Backoffice at **https://localhost:44366/umbraco**, admin `hello@example.com`, password in
 `src/Cms/appsettings.json`. The configured application URL is
-`https://testsite1.127.0.0.1.nip.io:44366/`, which is the host the single uSync domain binds to.
+`https://testsite1.dev.localhost:44366/`, which is the host the single uSync domain binds to;
+`testsite2.dev.localhost` is reserved for a second site. HTTPS uses the ASP.NET Core development
+certificate (`dotnet dev-certs https --trust`), which covers `localhost` and `*.dev.localhost`.
 Everything secret in this repository is deliberately public - it is a throwaway local harness.
 
 On first boot the site creates a SQLite database, installs unattended, and imports `src/Cms/uSync/v18`.
