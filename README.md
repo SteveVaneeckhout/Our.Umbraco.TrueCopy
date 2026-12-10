@@ -34,26 +34,24 @@ it was, and keeps doing exactly what it did.*
 
 ## Versions
 
-The package major follows the Umbraco major, so the version tells you which one you need.
+The package major follows the Umbraco major, so the version tells you which one you need. This is
+the **18.x line**, for Umbraco 18.
 
 | Umbraco | Package | Branch |
 | --- | --- | --- |
-| 18 | 18.x | [`main`](https://github.com/SteveVaneeckhout/Our.Umbraco.TrueCopy/tree/main) |
+| 19 | 19.x | [`main`](https://github.com/SteveVaneeckhout/Our.Umbraco.TrueCopy/tree/main) |
+| 18 | 18.x | [`v18/main`](https://github.com/SteveVaneeckhout/Our.Umbraco.TrueCopy/tree/v18/main) |
 | 17 LTS | 17.x | [`v17/main`](https://github.com/SteveVaneeckhout/Our.Umbraco.TrueCopy/tree/v17/main) |
 
 1.0.0 was the first Umbraco 18 release, before this scheme; 18.0.0 is the same package.
 
 ## Install
 
-```bash
-dotnet add package Our.Umbraco.TrueCopy
-```
-
-On Umbraco 17, ask for the 17.x line explicitly - a plain install picks the newest version, which
-targets Umbraco 18:
+Ask for the 18.x line explicitly. A plain `dotnet add package` picks the newest version, which
+targets Umbraco 19:
 
 ```bash
-dotnet add package Our.Umbraco.TrueCopy --version "17.*"
+dotnet add package Our.Umbraco.TrueCopy --version "18.*"
 ```
 
 No configuration, no composer to register, no appsettings section. Build and run; the action is
