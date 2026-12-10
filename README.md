@@ -29,8 +29,8 @@ it was, and keeps doing exactly what it did.*
 
 ## Requirements
 
-- Umbraco **18.x** (this package is deliberately pinned to `[18.2.0,19.0.0)`)
-- .NET 10
+- Umbraco **19.x** (this package is deliberately pinned to `[19.0.0,20.0.0)`)
+- .NET 11
 
 ## Versions
 
@@ -38,7 +38,8 @@ The package major follows the Umbraco major, so the version tells you which one 
 
 | Umbraco | Package | Branch |
 | --- | --- | --- |
-| 18 | 18.x | [`main`](https://github.com/SteveVaneeckhout/Our.Umbraco.TrueCopy/tree/main) |
+| 19 | 19.x | [`main`](https://github.com/SteveVaneeckhout/Our.Umbraco.TrueCopy/tree/main) |
+| 18 | 18.x | [`v18/main`](https://github.com/SteveVaneeckhout/Our.Umbraco.TrueCopy/tree/v18/main) |
 | 17 LTS | 17.x | [`v17/main`](https://github.com/SteveVaneeckhout/Our.Umbraco.TrueCopy/tree/v17/main) |
 
 1.0.0 was the first Umbraco 18 release, before this scheme; 18.0.0 is the same package.
@@ -49,10 +50,11 @@ The package major follows the Umbraco major, so the version tells you which one 
 dotnet add package Our.Umbraco.TrueCopy
 ```
 
-On Umbraco 17, ask for the 17.x line explicitly - a plain install picks the newest version, which
-targets Umbraco 18:
+On Umbraco 18 or 17, ask for that line explicitly - a plain install picks the newest version, which
+targets Umbraco 19:
 
 ```bash
+dotnet add package Our.Umbraco.TrueCopy --version "18.*"
 dotnet add package Our.Umbraco.TrueCopy --version "17.*"
 ```
 

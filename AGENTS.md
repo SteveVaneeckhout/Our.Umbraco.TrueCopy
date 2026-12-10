@@ -5,7 +5,7 @@ once already; none of it is guesswork.
 
 ## What this is
 
-`Our.Umbraco.TrueCopy`: an Umbraco 18 backoffice package, a copy that also repoints internal links at the copies. It is published to NuGet and
+`Our.Umbraco.TrueCopy`: an Umbraco 19 backoffice package, a copy that also repoints internal links at the copies. It is published to NuGet and
 listed on the Umbraco Marketplace, so the public surface and the README are part of the product.
 
 ```
@@ -18,21 +18,24 @@ docs/               architecture, development, extending, upgrading
 
 ## Branches
 
-`main` follows the latest Umbraco. Each supported LTS gets a long-lived `v<major>/main` branch -
-currently `v17/main`, for Umbraco 17 - and the **package major matches the Umbraco major** (18.x
-from `main`, 17.x from `v17/main`), all under the one NuGet ID.
+`main` follows the latest Umbraco. Every older Umbraco major that is still supported gets a
+long-lived `v<major>/main` branch - currently `v18/main` for Umbraco 18 and `v17/main` for the
+Umbraco 17 LTS - and the **package major matches the Umbraco major** (19.x from `main`, 18.x from
+`v18/main`, 17.x from `v17/main`), all under the one NuGet ID.
 
-- Work on an LTS branch in its **own worktree**
-  (`git worktree add ../Our.Umbraco.TrueCopy-v17 v17/main`). The SQLite database,
+- Work on an older line in its **own worktree**
+  (`git worktree add ../Our.Umbraco.TrueCopy-v18 v18/main`). The SQLite database,
   `node_modules`, `wwwroot` and `bin/obj` are gitignored, so a plain checkout would share them, and
-  an older Umbraco cannot boot on a database the newer one has migrated. Both sites use port 44366,
-  so only one runs at a time.
+  an older Umbraco cannot boot on a database the newer one has migrated. Every line uses port 44366,
+  so only one site runs at a time.
 - **Release order matters.** `dotnet add package` takes the highest stable version and NuGet only
-  *warns* (NU1608) when its dependencies do not fit, so an LTS release must never be the highest
-  version on NuGet - `main` must always have released a higher major first. Publish LTS GitHub
-  Releases with *Set as latest release* unticked.
-- A fix that applies to both lines is **cherry-picked** across. Never merge the branches into each
-  other: the port itself would come along with the fix.
+  *warns* (NU1608) when its dependencies do not fit, so a release from an older line must never be
+  the highest version on NuGet - `main` must always have released a higher major first. Publish
+  those GitHub Releases with *Set as latest release* unticked.
+- A fix that applies to more than one line is **cherry-picked** across. Never merge the branches into
+  each other: the port itself would come along with the fix.
+- A line is dropped when Umbraco stops supporting its major: remove its block from
+  `.github/dependabot.yml` on `main` and leave the branch as it is.
 
 Inside `src/TrueCopy/`:
 
@@ -56,10 +59,12 @@ dotnet run --project src/Cms
 
 Backoffice at **https://localhost:44366/umbraco**, admin `hello@example.com`, password in
 `src/Cms/appsettings.json`. The configured application URL is
-`https://testsite1.127.0.0.1.nip.io:44366/`, which is the host the single uSync domain binds to.
+`https://testsite1.dev.localhost:44366/`, which is the host the single uSync domain binds to;
+`testsite2.dev.localhost` is reserved for a second site. HTTPS uses the ASP.NET Core development
+certificate (`dotnet dev-certs https --trust`), which covers `localhost` and `*.dev.localhost`.
 Everything secret in this repository is deliberately public - it is a throwaway local harness.
 
-On first boot the site creates a SQLite database, installs unattended, and imports `src/Cms/uSync/v18`.
+On first boot the site creates a SQLite database, installs unattended, and imports `src/Cms/uSync/v19`.
 
 **A running site holds the package DLL open**, so stop it before `dotnet build`:
 `Get-Process -Name Cms | Stop-Process -Force`.
@@ -201,7 +206,7 @@ the original" report is non-empty), a self-link nested in a block, an external U
 `{localLink:…}`. To exercise everything: True Copy *United Kingdom* into *Europe* **with Include
 descendants on** - without it you copy one page and prove almost nothing.
 
-`src/Cms/uSync/v18` was re-exported from scratch, so it contains no delete tombstones and matches the
+`src/Cms/uSync/v19` was re-exported from scratch, so it contains no delete tombstones and matches the
 database exactly. A plain uSync Export **adds and updates files but never removes stale ones**, which
 is how a domain pointing at a long-deleted node survived in the original export - empty the folder
 first if you want a clean one.

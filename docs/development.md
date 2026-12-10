@@ -6,7 +6,7 @@ The repository contains the package itself plus a complete Umbraco site to run i
 development harness — it is never shipped, and `IsPackable` is `false` on it.
 
 ```
-src/Cms/            the Umbraco host: content, templates, uSync export, dev certificate
+src/Cms/            the Umbraco host: content, templates, uSync export
 src/TrueCopy/  the package
 src/TrueCopy.Tests/  its tests
 scripts/            tooling that is not part of the build
@@ -15,8 +15,9 @@ docs/               these documents
 
 ## Prerequisites
 
-- **.NET 10 SDK**
-- **Node 22+** (the backoffice client is TypeScript built with Vite)
+- **.NET 11 SDK**
+- **Node 24.13+** (the backoffice client is TypeScript built with Vite; `@umbraco-cms/backoffice`
+  requires it)
 
 Nothing else. The site uses SQLite, created on first run.
 
@@ -36,7 +37,7 @@ On first boot the site, unattended:
 1. creates `src/Cms/umbraco/Data/Umbraco.sqlite.db`,
 2. installs Umbraco and the admin user,
 3. runs the package migration,
-4. and imports every document type, data type, template and document from `src/Cms/uSync/v18`
+4. and imports every document type, data type, template and document from `src/Cms/uSync/v19`
    (`uSync:Settings:ImportOnFirstBoot`).
 
 Then open **https://localhost:44366/umbraco** and sign in:
@@ -46,7 +47,7 @@ Then open **https://localhost:44366/umbraco** and sign in:
 | Email | `hello@example.com` |
 | Password | `YVXVRvFlmUfwdGVWdprZWiZDKpwKiXfc` |
 
-Those credentials, and the certificate password below, are in `src/Cms/appsettings.json` on purpose.
+Those credentials are in `src/Cms/appsettings.json` on purpose.
 This is a throwaway local harness with no data worth protecting — treat every secret in this
 repository as public, because it is.
 
@@ -79,22 +80,21 @@ None of these are needed to run the site; each removes a specific annoyance.
 
 ### 1. Trust the development certificate
 
-The site is served over HTTPS using a self-signed wildcard certificate for `*.127.0.0.1.nip.io`
-(committed at `src/Cms/ssl/nip-io-wildcard.pfx` — without it Kestrel will not start). Your browser
-will warn about it until you trust it:
+The site is served over HTTPS with the ASP.NET Core development certificate, the one
+`dotnet dev-certs` manages, so there is no certificate in this repository. That certificate covers
+`localhost` and `*.dev.localhost`, which is every host the harness uses. If the browser warns about
+it, trust it once:
 
-```powershell
-# From an elevated PowerShell prompt
-./src/Cms/ssl/Install-NipIoCertificate.ps1
+```bash
+dotnet dev-certs https --trust
 ```
 
-The script adds only the public certificate to `LocalMachine\Root`, never the private key, and
-`-Uninstall` removes it again. Firefox needs `security.enterprise_roots.enabled` set to true to
-honour the machine store. `New-NipIoCertificate.ps1` regenerates the certificate if you would rather
-not use the committed one.
+Firefox needs `security.enterprise_roots.enabled` set to true to honour the Windows store.
 
-Why `nip.io` rather than `localhost`: it resolves any `*.127.0.0.1.nip.io` name to loopback, which
-gives the harness real hostnames.
+The front end is bound to `testsite1.dev.localhost` through the single uSync domain, and
+`testsite2.dev.localhost` is reserved for a second site. Browsers and curl resolve every
+`*.localhost` name to loopback without a hosts-file entry, so the harness gets real host names with no
+DNS involved. The backoffice works on `https://localhost:44366` as well.
 
 ### 2. Set up the Umbraco MCP server
 
