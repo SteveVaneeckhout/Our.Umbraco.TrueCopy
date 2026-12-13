@@ -7,7 +7,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
-## [19.0.0]
+## [19.0.0] - 2026-12-13
 
 The Umbraco 19 line, built from `main` and pinned to `[19.0.0,20.0.0)`. Umbraco 18 carries on as the
 18.x line on the new `v18/main` branch, and the Umbraco 17 LTS as the 17.x line on `v17/main`. The
