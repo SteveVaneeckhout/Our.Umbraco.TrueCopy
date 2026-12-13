@@ -160,8 +160,7 @@ export class TrueCopyResultElement extends UmbModalBaseElement<TrueCopyResultMod
         <uui-button
           slot="actions"
           look="primary"
-          color="positive"
-          label=${this.localize.term("trueCopy_done")}
+          label=${this.localize.term("trueCopy_close")}
           @click=${this._submitModal}></uui-button>
       </umb-body-layout>
     `;
