@@ -66,6 +66,10 @@ public sealed class RewriteContext
     public Func<Guid, string, string?>? NestedEditorAliasResolver { get; }
 
     /// <summary>How many individual links were repointed at a copy.</summary>
+    /// <remarks>
+    ///     A link counts when it resolves, but TrueCopy only keeps the count for values it actually
+    ///     writes back: a value whose rewriter throws, or returns nothing, is rolled back out of it.
+    /// </remarks>
     public int RewrittenLinkCount { get; private set; }
 
     /// <summary>References left pointing outside the copy, deduplicated per document/property/target.</summary>
@@ -143,6 +147,16 @@ public sealed class RewriteContext
     /// <returns><c>true</c> if at least one nested reference was repointed.</returns>
     public bool RewriteBlockStructure(JsonObject blockValue)
         => BlockEditorRewriter.RewriteBlocks(blockValue, this);
+
+    /// <summary>Takes the link count back to an earlier reading, for a value that was not written.</summary>
+    /// <param name="rewrittenLinkCount">A value of <see cref="RewrittenLinkCount" /> read before the attempt.</param>
+    internal void RollBackRewrittenLinks(int rewrittenLinkCount) => RewrittenLinkCount = rewrittenLinkCount;
+
+    /// <summary>
+    ///     Looks a target up without counting or reporting it, for a second reference to a target the
+    ///     same link has already been counted for.
+    /// </summary>
+    internal bool TryGetCopy(Guid targetKey, out Guid copyKey) => _keyMap.TryGetValue(targetKey, out copyKey);
 
     private void RecordExternal(Guid targetKey)
     {

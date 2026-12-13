@@ -66,7 +66,22 @@ public sealed class TrueCopyService : ITrueCopyService
         IContent rootCopy = copyAttempt.Result;
         TrueCopyOperation operation = scope.Operation;
 
-        RewriteResult rewrite = await RewriteCopiesAsync(operation, userKey);
+        // From here on the copy exists and is committed, so nothing may turn this into a failed request:
+        // an error response would hide a copy that is already in the tree, and an editor who sees it fail
+        // runs it again and gets a second one. A rewrite that cannot finish is reported in the result.
+        RewriteResult rewrite;
+        try
+        {
+            rewrite = await RewriteCopiesAsync(operation, userKey, rootCopy.Key);
+        }
+        catch (Exception exception)
+        {
+            _logger.LogError(
+                exception,
+                "TrueCopy copied {DocumentKey} but could not repoint the links in the copies; they still link to the originals.",
+                rootCopy.Key);
+            rewrite = RewriteResult.Failed;
+        }
 
         return Attempt.SucceedWithStatus<TrueCopyResultModel?, ContentEditingOperationStatus>(
             ContentEditingOperationStatus.Success,
@@ -75,6 +90,7 @@ public sealed class TrueCopyService : ITrueCopyService
                 RootCopyId = rootCopy.Key,
                 RootCopyName = rootCopy.Name,
                 CopiedCount = operation.KeyMap.Count,
+                RewriteFailed = rewrite.RewriteFailed,
                 DocumentsChangedCount = rewrite.DocumentsChanged,
                 RewrittenLinkCount = rewrite.RewrittenLinks,
                 ExternalReferenceCount = rewrite.ExternalReferences.Count,
@@ -83,7 +99,7 @@ public sealed class TrueCopyService : ITrueCopyService
             });
     }
 
-    private async Task<RewriteResult> RewriteCopiesAsync(TrueCopyOperation operation, Guid userKey)
+    private async Task<RewriteResult> RewriteCopiesAsync(TrueCopyOperation operation, Guid userKey, Guid rootCopyKey)
     {
         var context = new RewriteContext(
             operation.KeyMap,
@@ -112,10 +128,22 @@ public sealed class TrueCopyService : ITrueCopyService
             // Saving is fine here, unlike ContentDashboard's ownership transfer: these documents were
             // created seconds ago, so stamping UpdateDate and WriterId destroys no signal.
             int writerId = await _userIdKeyResolver.GetAsync(userKey);
-            _contentService.Save(changed, writerId);
+
+            // One save, one transaction: either every rewritten copy is stored or none is. A
+            // ContentSavingNotification handler elsewhere on the site can cancel it, and then not a single
+            // link was repointed, whatever the context counted.
+            OperationResult saved = _contentService.Save(changed, writerId);
+            if (!saved.Success)
+            {
+                _logger.LogWarning(
+                    "TrueCopy copied {DocumentKey} but saving the repointed links was refused ({Result}); the copies still link to the originals.",
+                    rootCopyKey,
+                    saved.Result);
+                return RewriteResult.Failed;
+            }
         }
 
-        return new RewriteResult(changed.Count, context.RewrittenLinkCount, context.ExternalReferences);
+        return new RewriteResult(false, changed.Count, context.RewrittenLinkCount, context.ExternalReferences);
     }
 
     private bool RewriteDocument(IContent copy, RewriteContext context)
@@ -138,14 +166,7 @@ public sealed class TrueCopyService : ITrueCopyService
                     continue;
                 }
 
-                string? rewritten = SafeRewrite(editorAlias, value, context, copy, property.Alias);
-                if (rewritten is null)
-                {
-                    continue;
-                }
-
-                copy.SetValue(property.Alias, rewritten, propertyValue.Culture, propertyValue.Segment);
-                changed = true;
+                changed |= SafeRewrite(editorAlias, value, propertyValue, context, copy, property.Alias);
             }
         }
 
@@ -156,26 +177,44 @@ public sealed class TrueCopyService : ITrueCopyService
     ///     A rewriter that throws must not cost the whole copy. The copy itself has already happened and
     ///     is valid; one property we could not parse means one link an editor has to fix by hand.
     /// </summary>
-    private string? SafeRewrite(
+    /// <remarks>
+    ///     The links a value's rewriter counted only stand if the value is written back. When it is not -
+    ///     the rewriter threw, returned nothing, or <c>SetValue</c> refused it - they are taken back out of
+    ///     the count, so the editor is never told a link was repointed when it was not.
+    /// </remarks>
+    /// <returns>Whether the value was rewritten.</returns>
+    private bool SafeRewrite(
         string editorAlias,
         string value,
+        IPropertyValue propertyValue,
         RewriteContext context,
         IContent copy,
         string propertyAlias)
     {
+        int rewrittenLinks = context.RewrittenLinkCount;
+
         try
         {
-            return _rewriters.Rewrite(editorAlias, value, context);
+            string? rewritten = _rewriters.Rewrite(editorAlias, value, context);
+            if (rewritten is null)
+            {
+                context.RollBackRewrittenLinks(rewrittenLinks);
+                return false;
+            }
+
+            copy.SetValue(propertyAlias, rewritten, propertyValue.Culture, propertyValue.Segment);
+            return true;
         }
         catch (Exception exception)
         {
+            context.RollBackRewrittenLinks(rewrittenLinks);
             _logger.LogWarning(
                 exception,
                 "TrueCopy could not rewrite {EditorAlias} property {PropertyAlias} on {DocumentKey}; left unchanged.",
                 editorAlias,
                 propertyAlias,
                 copy.Key);
-            return null;
+            return false;
         }
     }
 
@@ -211,7 +250,7 @@ public sealed class TrueCopyService : ITrueCopyService
         var targetNames = reported
             .Select(reference => reference.TargetKey)
             .Distinct()
-            .ToDictionary(key => key, key => _contentService.GetById(key)?.Name);
+            .ToDictionary(key => key, TargetName);
 
         return reported.Select(reference => new ExternalReferenceModel
         {
@@ -223,8 +262,27 @@ public sealed class TrueCopyService : ITrueCopyService
         });
     }
 
+    /// <summary>The name is a nicety for the report; failing to look one up must not fail the copy.</summary>
+    private string? TargetName(Guid key)
+    {
+        try
+        {
+            return _contentService.GetById(key)?.Name;
+        }
+        catch (Exception exception)
+        {
+            _logger.LogWarning(exception, "TrueCopy could not look up {DocumentKey} for its report.", key);
+            return null;
+        }
+    }
+
     private record RewriteResult(
+        bool RewriteFailed,
         int DocumentsChanged,
         int RewrittenLinks,
-        IReadOnlyList<ExternalReference> ExternalReferences);
+        IReadOnlyList<ExternalReference> ExternalReferences)
+    {
+        /// <summary>Nothing was saved, so nothing was repointed, and the report would describe nothing.</summary>
+        public static RewriteResult Failed { get; } = new(true, 0, 0, []);
+    }
 }

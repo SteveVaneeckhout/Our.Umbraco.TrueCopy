@@ -33,16 +33,17 @@ public sealed class MultiUrlPickerRewriter : ILinkRewriter
                 continue;
             }
 
-            changed |= RewriteUdi(entry, context);
-            changed |= RewriteLegacyUnique(entry, context);
+            DocumentUdi.TryParse(entry.GetString("udi"), out Guid? udiTarget);
+            changed |= RewriteUdi(entry, udiTarget, context);
+            changed |= RewriteLegacyUnique(entry, udiTarget, context);
         }
 
         return changed ? links.ToJsonString() : null;
     }
 
-    private static bool RewriteUdi(JsonObject entry, RewriteContext context)
+    private static bool RewriteUdi(JsonObject entry, Guid? target, RewriteContext context)
     {
-        if (!DocumentUdi.TryParse(entry.GetString("udi"), out Guid? target))
+        if (target is null)
         {
             return false;
         }
@@ -57,13 +58,26 @@ public sealed class MultiUrlPickerRewriter : ILinkRewriter
         return true;
     }
 
-    private static bool RewriteLegacyUnique(JsonObject entry, RewriteContext context)
+    private static bool RewriteLegacyUnique(JsonObject entry, Guid? udiTarget, RewriteContext context)
     {
         if (!string.Equals(entry.GetString("type"), UmbConstants.UdiEntityType.Document,
                 StringComparison.OrdinalIgnoreCase) ||
             !Guid.TryParse(entry.GetString("unique"), out Guid target))
         {
             return false;
+        }
+
+        // An entry carrying both forms is one link, and it has already been counted (or reported) for
+        // its udi. Repoint the second form to match without counting the link twice.
+        if (target == udiTarget)
+        {
+            if (!context.TryGetCopy(target, out Guid sameCopy))
+            {
+                return false;
+            }
+
+            entry["unique"] = sameCopy.ToString();
+            return true;
         }
 
         Guid? copy = context.ResolveDocument(target);
