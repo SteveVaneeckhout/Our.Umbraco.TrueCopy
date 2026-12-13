@@ -19,7 +19,7 @@ const en = {
     actionLabel: "True Copy…",
 
     resultHeadline: (name: string) => (name ? `Copied ${name}` : "Copied"),
-    done: "Done",
+    close: "Close",
 
     // Shown while the copy runs, which on a large tree takes long enough to look like nothing happened.
     copyingHeadline: "Copying…",

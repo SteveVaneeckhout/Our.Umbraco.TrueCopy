@@ -17,7 +17,7 @@ const nl: Translation<TrueCopyLocalizations> = {
     actionLabel: "True Copy…",
 
     resultHeadline: (name: string) => (name ? `${name} gekopieerd` : "Gekopieerd"),
-    done: "Klaar",
+    close: "Sluiten",
 
     copyingHeadline: "Bezig met kopiëren…",
     copying: "De pagina's worden gekopieerd en hun links omgezet. Bij een grote boom kan dat even duren.",
