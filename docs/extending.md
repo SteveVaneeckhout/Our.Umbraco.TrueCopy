@@ -169,7 +169,8 @@ string? rewritten = context.Rewriters.Rewrite(editorAlias, rawValue, context);
 `context.ResolveDocument(key)` returns the copy's key, or `null` when the target was not part of the
 copy. The tally is a side effect of asking:
 
-- a hit increments `RewrittenLinkCount`;
+- a hit increments `RewrittenLinkCount` (TrueCopy takes it back out again if your rewriter then throws
+  or returns `null` for that value, so only links that are actually written back are counted);
 - a miss records an `ExternalReference` — the copy it was found on, the property alias, and what it
   still points at — deduplicated, and shown to the editor afterwards as *"still points at the
   original"*.

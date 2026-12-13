@@ -44,6 +44,12 @@ public class TrueCopyResultModel
     /// <summary>How many documents were copied, the root included.</summary>
     public required int CopiedCount { get; set; }
 
+    /// <summary>
+    ///     The pages were copied, but repointing their links failed or was refused, so the copies still
+    ///     link to the originals. None of them was changed; the log says why.
+    /// </summary>
+    public required bool RewriteFailed { get; set; }
+
     /// <summary>How many of those copies had at least one link rewritten.</summary>
     public required int DocumentsChangedCount { get; set; }
 

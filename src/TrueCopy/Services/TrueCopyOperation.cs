@@ -46,19 +46,46 @@ public sealed class TrueCopyOperationAccessor
     public TrueCopyOperation? Current => CurrentOperation.Value;
 
     /// <summary>Starts an operation for the duration of the returned scope.</summary>
+    /// <remarks>
+    ///     Scopes nest: disposing one puts back whatever operation was running when it began, so a copy
+    ///     started from inside another (a site's notification handler calling <c>ITrueCopyService</c>,
+    ///     say) does not leave the outer copy unrecorded for the rest of its run.
+    /// </remarks>
     public Scope Begin()
     {
+        TrueCopyOperation? outer = CurrentOperation.Value;
         var operation = new TrueCopyOperation();
         CurrentOperation.Value = operation;
-        return new Scope(operation);
+        return new Scope(operation, outer);
     }
 
     public sealed class Scope : IDisposable
     {
-        public Scope(TrueCopyOperation operation) => Operation = operation;
+        private readonly TrueCopyOperation? _outer;
+        private bool _disposed;
+
+        public Scope(TrueCopyOperation operation)
+            : this(operation, null)
+        {
+        }
+
+        internal Scope(TrueCopyOperation operation, TrueCopyOperation? outer)
+        {
+            Operation = operation;
+            _outer = outer;
+        }
 
         public TrueCopyOperation Operation { get; }
 
-        public void Dispose() => CurrentOperation.Value = null;
+        public void Dispose()
+        {
+            if (_disposed)
+            {
+                return;
+            }
+
+            _disposed = true;
+            CurrentOperation.Value = _outer;
+        }
     }
 }

@@ -23,6 +23,7 @@ export type TrueCopyResultModel = {
     rootCopyId: string;
     rootCopyName?: null | string;
     copiedCount: number;
+    rewriteFailed: boolean;
     documentsChangedCount: number;
     rewrittenLinkCount: number;
     externalReferences: Array<ExternalReferenceModel>;

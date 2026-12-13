@@ -74,8 +74,7 @@ public sealed partial class RichTextRewriter : ILinkRewriter
         {
             string tag = anchor.Value;
 
-            Match type = LinkTypeRegex().Match(tag);
-            if (type.Success && type.Groups["type"].Value.Equals("media", StringComparison.OrdinalIgnoreCase))
+            if (IsMediaLink(tag))
             {
                 return tag;
             }
@@ -96,6 +95,24 @@ public sealed partial class RichTextRewriter : ILinkRewriter
         return changed ? result : null;
     }
 
+    /// <summary>
+    ///     Reads the tag's own <c>type</c> attribute. Walking the attributes, rather than searching the tag
+    ///     for <c>type="..."</c>, is what stops <c>data-type="media"</c>, or the words <c>type="media"</c>
+    ///     inside a title, from turning a document link into a media one.
+    /// </summary>
+    private static bool IsMediaLink(string tag)
+    {
+        foreach (Match attribute in AttributeRegex().Matches(tag))
+        {
+            if (attribute.Groups["name"].Value.Equals("type", StringComparison.OrdinalIgnoreCase))
+            {
+                return attribute.Groups["value"].Value.Equals("media", StringComparison.OrdinalIgnoreCase);
+            }
+        }
+
+        return false;
+    }
+
     /// <summary>Rewrites one token's payload, preserving whichever of the three forms it arrived in.</summary>
     private static string? RewriteToken(string id, RewriteContext context)
     {
@@ -108,7 +125,9 @@ public sealed partial class RichTextRewriter : ILinkRewriter
         if (Guid.TryParse(id, out Guid guidTarget))
         {
             Guid? copy = context.ResolveDocument(guidTarget);
-            return copy?.ToString();
+
+            // Umbraco writes the hyphenated form, but a hand-written or imported link can be bare hex.
+            return copy?.ToString(id.Contains('-') ? "D" : "N");
         }
 
         if (int.TryParse(id, out int intTarget))
@@ -120,11 +139,18 @@ public sealed partial class RichTextRewriter : ILinkRewriter
         return null;
     }
 
-    [GeneratedRegex("<a\\b[^>]*>", RegexOptions.IgnoreCase | RegexOptions.ExplicitCapture)]
+    /// <summary>
+    ///     An opening <c>&lt;a&gt;</c> tag. Quoted attribute values are consumed whole, so a <c>&gt;</c>
+    ///     inside one (<c>title="Prices &gt; 100"</c>) does not end the tag early.
+    /// </summary>
+    [GeneratedRegex("<a\\b(?:[^>\"']|\"[^\"]*\"|'[^']*')*>", RegexOptions.IgnoreCase | RegexOptions.ExplicitCapture)]
     private static partial Regex AnchorTagRegex();
 
-    [GeneratedRegex("type=['\"](?<type>media|document)['\"]", RegexOptions.IgnoreCase)]
-    private static partial Regex LinkTypeRegex();
+    /// <summary>One attribute of a tag: a name, and optionally a double-, single- or unquoted value.</summary>
+    [GeneratedRegex(
+        "\\s(?<name>[^\\s=/>\"']+)(?:\\s*=\\s*(?:\"(?<value>[^\"]*)\"|'(?<value>[^']*)'|(?<value>[^\\s>\"']+)))?",
+        RegexOptions.ExplicitCapture)]
+    private static partial Regex AttributeRegex();
 
     [GeneratedRegex("(?<open>\\{|%7B)localLink:(?<id>[^}%'\"]+)(?<close>\\}|%7D)", RegexOptions.IgnoreCase)]
     private static partial Regex LocalLinkRegex();

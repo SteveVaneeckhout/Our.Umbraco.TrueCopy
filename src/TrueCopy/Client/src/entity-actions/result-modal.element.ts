@@ -1,5 +1,6 @@
+import type { TrueCopyResultModel } from "../api/index.js";
 import type { TrueCopyResultModalData } from "./result-modal.token.js";
-import { css, customElement, html, nothing } from "@umbraco-cms/backoffice/external/lit";
+import { css, customElement, html, nothing, state } from "@umbraco-cms/backoffice/external/lit";
 import { UmbModalBaseElement } from "@umbraco-cms/backoffice/modal";
 import { UmbTextStyles } from "@umbraco-cms/backoffice/style";
 import { UMB_EDIT_DOCUMENT_WORKSPACE_PATH_PATTERN } from "@umbraco-cms/backoffice/document";
@@ -7,24 +8,59 @@ import { UMB_EDIT_DOCUMENT_WORKSPACE_PATH_PATTERN } from "@umbraco-cms/backoffic
 /**
  * What the copy did. Shown once, straight after the copy, because that is the moment an editor can act
  * on it - which is also why none of this is persisted.
+ *
+ * It opens while the copy is still running and shows progress until the result arrives.
  */
 @customElement("true-copy-result")
 export class TrueCopyResultElement extends UmbModalBaseElement<TrueCopyResultModalData, never> {
+  @state()
+  private _result?: TrueCopyResultModel;
+
+  #awaited?: Promise<TrueCopyResultModel | undefined>;
+
+  protected override willUpdate(changed: Map<PropertyKey, unknown>) {
+    super.willUpdate(changed);
+
+    const pending = this.data?.result;
+    if (!pending || pending === this.#awaited) return;
+    this.#awaited = pending;
+
+    pending.then((result) => {
+      if (pending !== this.#awaited) return;
+      // The failure has already been shown as a notification; there is nothing to report here.
+      if (!result) {
+        this._rejectModal();
+        return;
+      }
+      this._result = result;
+    });
+  }
+
   #workspaceHref(unique: string) {
     return UMB_EDIT_DOCUMENT_WORKSPACE_PATH_PATTERN.generateAbsolute({ unique });
   }
 
-  #renderStats() {
-    const result = this.data!.result;
-
+  #renderStats(result: TrueCopyResultModel) {
     // The counts sit in their own span so they can be styled as numbers, which is why the localized
     // label carries only the noun and the plural rule, not the figure itself.
+    const copied = html`
+      <div class="stat">
+        <span class="count">${this.localize.number(result.copiedCount)}</span>
+        <span class="muted">${this.localize.term("trueCopy_pagesCopied", result.copiedCount)}</span>
+      </div>
+    `;
+
+    // Nothing was repointed, so the other two figures would only be zeros that look like a success.
+    if (result.rewriteFailed) {
+      return html`
+        <div class="stats">${copied}</div>
+        <p class="failed">${this.localize.term("trueCopy_rewriteFailed")}</p>
+      `;
+    }
+
     return html`
       <div class="stats">
-        <div class="stat">
-          <span class="count">${this.localize.number(result.copiedCount)}</span>
-          <span class="muted">${this.localize.term("trueCopy_pagesCopied", result.copiedCount)}</span>
-        </div>
+        ${copied}
         <div class="stat">
           <span class="count">${this.localize.number(result.rewrittenLinkCount)}</span>
           <span class="muted"
@@ -41,8 +77,8 @@ export class TrueCopyResultElement extends UmbModalBaseElement<TrueCopyResultMod
     `;
   }
 
-  #renderExternalReferences() {
-    const result = this.data!.result;
+  #renderExternalReferences(result: TrueCopyResultModel) {
+    if (result.rewriteFailed) return nothing;
 
     if (!result.externalReferenceCount) {
       return html`<p class="muted">${this.localize.term("trueCopy_noExternalReferences")}</p>`;
@@ -50,12 +86,16 @@ export class TrueCopyResultElement extends UmbModalBaseElement<TrueCopyResultMod
 
     return html`
       <p class="muted">
-        ${this.localize.term("trueCopy_externalReferences", result.externalReferenceCount)}
+        ${this.localize.term(
+          "trueCopy_externalReferences",
+          result.externalReferenceCount,
+          this.localize.number(result.externalReferenceCount),
+        )}
         ${result.externalReferencesTruncated
           ? html`<strong
               >${this.localize.term(
                 "trueCopy_externalReferencesTruncated",
-                result.externalReferences.length,
+                this.localize.number(result.externalReferences.length),
               )}</strong
             >`
           : nothing}
@@ -99,10 +139,23 @@ export class TrueCopyResultElement extends UmbModalBaseElement<TrueCopyResultMod
   override render() {
     if (!this.data) return nothing;
 
+    const result = this._result;
+    if (!result) {
+      return html`
+        <umb-body-layout headline=${this.localize.term("trueCopy_copyingHeadline")}>
+          <uui-box>
+            <div class="busy">
+              <uui-loader></uui-loader>
+              <span class="muted">${this.localize.term("trueCopy_copying")}</span>
+            </div>
+          </uui-box>
+        </umb-body-layout>
+      `;
+    }
+
     return html`
-      <umb-body-layout
-        headline=${this.localize.term("trueCopy_resultHeadline", this.data.result.rootCopyName ?? "")}>
-        <uui-box> ${this.#renderStats()} ${this.#renderExternalReferences()} </uui-box>
+      <umb-body-layout headline=${this.localize.term("trueCopy_resultHeadline", result.rootCopyName ?? "")}>
+        <uui-box> ${this.#renderStats(result)} ${this.#renderExternalReferences(result)} </uui-box>
 
         <uui-button
           slot="actions"
@@ -134,6 +187,15 @@ export class TrueCopyResultElement extends UmbModalBaseElement<TrueCopyResultMod
       }
       .muted {
         color: var(--uui-color-text-alt);
+      }
+      .busy {
+        display: flex;
+        align-items: center;
+        gap: var(--uui-size-space-4);
+      }
+      .failed {
+        color: var(--uui-color-danger-standalone);
+        font-weight: bold;
       }
       .path {
         font-family: var(--uui-font-monospace);

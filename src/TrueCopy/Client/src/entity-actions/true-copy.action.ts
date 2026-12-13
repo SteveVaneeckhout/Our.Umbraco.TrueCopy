@@ -20,6 +20,13 @@ import {
 } from "@umbraco-cms/backoffice/document-type";
 import { linkEntityExpansionEntries } from "@umbraco-cms/backoffice/utils";
 import type { UmbDocumentTreeItemModel } from "@umbraco-cms/backoffice/document";
+import type { TrueCopyResultModel } from "../api/index.js";
+
+/**
+ * Copies still running, by source document. Opening True Copy on a page that is already being copied
+ * shows that copy's progress instead of starting a second one.
+ */
+const running = new Map<string, Promise<TrueCopyResultModel | undefined>>();
 
 /**
  * "True Copy…" in a document's tree menu.
@@ -35,17 +42,24 @@ import type { UmbDocumentTreeItemModel } from "@umbraco-cms/backoffice/document"
  */
 export class TrueCopyEntityAction extends UmbEntityActionBase<never> {
   override async execute() {
-    if (!this.args.unique) throw new Error("Unique is not available");
+    const unique = this.args.unique;
+    if (!unique) throw new Error("Unique is not available");
     if (!this.args.entityType) throw new Error("Entity Type is not available");
 
+    const inProgress = running.get(unique);
+    if (inProgress) {
+      await this.#showResult(inProgress);
+      return;
+    }
+
     const [selectableFilter, ancestors] = await Promise.all([
-      this.#getSelectableFilter(this.args.unique),
-      this.#requestAncestors(this.args.unique),
+      this.#getSelectableFilter(unique),
+      this.#requestAncestors(unique),
     ]);
 
     const value = await umbOpenModal(this, UMB_DUPLICATE_DOCUMENT_MODAL, {
       data: {
-        unique: this.args.unique,
+        unique,
         entityType: this.args.entityType,
         selectableFilter,
         treeExpansion: ancestors.length ? linkEntityExpansionEntries(ancestors) : undefined,
@@ -58,33 +72,63 @@ export class TrueCopyEntityAction extends UmbEntityActionBase<never> {
     const destinationUnique = value.destination.unique;
     if (destinationUnique === undefined) throw new Error("Destination Unique is not available");
 
-    const { data } = await tryExecute(
-      this,
-      postCopy({
-        body: {
-          sourceId: this.args.unique,
-          targetParentId: destinationUnique,
-          includeDescendants: value.includeDescendants,
-          relateToOriginal: value.relateToOriginal,
-        },
-      }),
-      { disableNotifications: false },
-    );
+    const copying = this.#copy(unique, destinationUnique, value.includeDescendants, value.relateToOriginal);
+    running.set(unique, copying);
 
-    // tryExecute has already surfaced the failure as a notification.
-    if (!data) return;
+    // The result modal opens straight away and shows progress until the copy is done, so a large tree
+    // is never a silent pause that an editor fills by running the copy again.
+    const shown = this.#showResult(copying);
 
+    await copying;
+    running.delete(unique);
+
+    // Reload after a failure too. A request that fails after the copy was saved has still made the
+    // copy, and a tree that does not show it invites a second one.
     await this.#reloadMenu(destinationUnique);
-
-    await umbOpenModal(this, TRUE_COPY_RESULT_MODAL, { data: { result: data } }).catch(() => undefined);
+    await shown;
   }
 
-  /** Only offer parents the source's document type is actually allowed under. */
+  async #copy(
+    sourceId: string,
+    targetParentId: string | null,
+    includeDescendants: boolean,
+    relateToOriginal: boolean,
+  ): Promise<TrueCopyResultModel | undefined> {
+    try {
+      const { data } = await tryExecute(
+        this,
+        postCopy({ body: { sourceId, targetParentId, includeDescendants, relateToOriginal } }),
+        { disableNotifications: false },
+      );
+      // Without data, tryExecute has already shown the failure as a notification.
+      return data;
+    } catch {
+      return undefined;
+    }
+  }
+
+  #showResult(result: Promise<TrueCopyResultModel | undefined>) {
+    return umbOpenModal(this, TRUE_COPY_RESULT_MODAL, { data: { result } }).catch(() => undefined);
+  }
+
+  /**
+   * Only offer parents the source's document type is actually allowed under. When that cannot be worked
+   * out, every parent is offered and the server, which checks the same rule, refuses a wrong one with
+   * a message - better than a menu item that silently does nothing.
+   */
   async #getSelectableFilter(documentUnique: string) {
+    try {
+      return await this.#requestSelectableFilter(documentUnique);
+    } catch {
+      return undefined;
+    }
+  }
+
+  async #requestSelectableFilter(documentUnique: string) {
     const itemRepository = new UmbDocumentItemRepository(this);
     const { data } = await itemRepository.requestItems([documentUnique]);
     const item = data?.[0];
-    if (!item) throw new Error("Item is not available");
+    if (!item) return undefined;
 
     const documentTypeUnique = item.documentType.unique;
     const structureRepository = new UmbDocumentTypeStructureRepository(this);
