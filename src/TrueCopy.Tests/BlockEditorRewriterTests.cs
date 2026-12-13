@@ -83,6 +83,7 @@ public class BlockEditorRewriterTests
 
         Assert.IsNotNull(result);
         Assert.Contains(RewriteFixture.Udi(RewriteFixture.Copy), result);
+        Assert.DoesNotContain(RewriteFixture.Udi(RewriteFixture.Original), result);
         Assert.AreEqual(1, context.RewrittenLinkCount);
 
         // A nested block value is stored as inline JSON, and must come back as inline JSON rather than a
@@ -165,4 +166,65 @@ public class BlockEditorRewriterTests
     [DataRow("{\"contentData\":[{\"values\":42}]}")]
     public void Never_throws_on_a_value_it_cannot_read(string value)
         => Assert.IsNull(_rewriter.Rewrite(value, RewriteFixture.Context()));
+
+    /// <summary>A third-party rewriter that resolves the link it finds, then returns whatever it is told to.</summary>
+    private sealed class ScriptedRewriter(string? output) : ILinkRewriter
+    {
+        public const string Alias = "Test.Scripted";
+
+        public bool CanRewrite(string propertyEditorAlias) => propertyEditorAlias == Alias;
+
+        public string? Rewrite(string value, RewriteContext context)
+        {
+            context.ResolveDocument(RewriteFixture.Original);
+            return output;
+        }
+    }
+
+    private static RewriteContext ContextWith(ILinkRewriter extra)
+        => new(
+            new Dictionary<Guid, Guid> { [RewriteFixture.Original] = RewriteFixture.Copy },
+            rewriters: new LinkRewriterCollection(() => [extra, new ContentPickerRewriter(), new BlockEditorRewriter()]));
+
+    [TestMethod]
+    [DataRow("not json at all")]
+    [DataRow("null")]
+    public void Leaves_an_inline_json_value_alone_when_its_rewriter_returns_something_that_is_not_json(string output)
+    {
+        RewriteContext context = ContextWith(new ScriptedRewriter(output));
+        var inline = new JsonObject { ["target"] = RewriteFixture.Original.ToString() };
+        string value = BlockList(new JsonArray(Block(Value("custom", inline, ScriptedRewriter.Alias))));
+
+        Assert.IsNull(_rewriter.Rewrite(value, context));
+        Assert.AreEqual(0, context.RewrittenLinkCount);
+    }
+
+    [TestMethod]
+    public void Keeps_the_rest_of_the_block_when_one_inline_value_cannot_be_written_back()
+    {
+        RewriteContext context = ContextWith(new ScriptedRewriter("not json"));
+        var inline = new JsonObject { ["target"] = RewriteFixture.Original.ToString() };
+        string value = BlockList(new JsonArray(Block(
+            Value("custom", inline, ScriptedRewriter.Alias),
+            Value("link", RewriteFixture.Udi(RewriteFixture.Original), "Umbraco.ContentPicker"))));
+
+        string? result = _rewriter.Rewrite(value, context);
+
+        Assert.IsNotNull(result);
+        JsonArray values = (JsonArray)JsonNode.Parse(result)!["contentData"]![0]!["values"]!;
+        Assert.AreEqual(inline.ToJsonString(), values[0]!["value"]!.ToJsonString());
+        Assert.AreEqual(RewriteFixture.Udi(RewriteFixture.Copy), values[1]!["value"]!.GetValue<string>());
+        Assert.AreEqual(1, context.RewrittenLinkCount);
+    }
+
+    [TestMethod]
+    public void Does_not_count_links_a_nested_rewriter_resolved_but_did_not_rewrite()
+    {
+        RewriteContext context = ContextWith(new ScriptedRewriter(null));
+        string value = BlockList(new JsonArray(Block(Value("custom", "anything", ScriptedRewriter.Alias))));
+
+        Assert.IsNull(_rewriter.Rewrite(value, context));
+        Assert.AreEqual(0, context.RewrittenLinkCount);
+    }
+
 }

@@ -1,3 +1,4 @@
+using System.Text.Json.Nodes;
 using Our.Umbraco.TrueCopy.Rewriting;
 using Umbraco.Cms.Core;
 using UmbConstants = Umbraco.Cms.Core.Constants;
@@ -79,6 +80,9 @@ public class ContentPickerRewriterTests
     [TestMethod]
     [DataRow("umb://media/11111111111111111111111111111111")]
     [DataRow("rubbish")]
+    [DataRow("umb://document/")]
+    [DataRow("umb://document/not-a-guid")]
+    [DataRow("{\"udi\":\"umb://document/11111111111111111111111111111111\"}")]
     public void Ignores_anything_that_is_not_a_document_udi(string value)
         => Assert.IsNull(_rewriter.Rewrite(value, RewriteFixture.Context()));
 }
@@ -164,6 +168,35 @@ public class MultiUrlPickerRewriterTests
 
         Assert.IsNotNull(result);
         Assert.Contains(RewriteFixture.Copy.ToString(), result);
+        Assert.DoesNotContain(RewriteFixture.Original.ToString(), result);
+        Assert.AreEqual(1, context.RewrittenLinkCount);
+    }
+
+    [TestMethod]
+    public void Counts_a_link_carrying_both_forms_once()
+    {
+        RewriteContext context = RewriteFixture.Context();
+        string value =
+            $$"""[{"name":"Both","udi":"{{RewriteFixture.Udi(RewriteFixture.Original)}}","type":"document","unique":"{{RewriteFixture.Original}}"}]""";
+
+        string? result = _rewriter.Rewrite(value, context);
+
+        Assert.IsNotNull(result);
+        JsonObject link = (JsonObject)JsonNode.Parse(result)![0]!;
+        Assert.AreEqual(RewriteFixture.Udi(RewriteFixture.Copy), link.GetString("udi"));
+        Assert.AreEqual(RewriteFixture.Copy.ToString(), link.GetString("unique"));
+        Assert.AreEqual(1, context.RewrittenLinkCount);
+    }
+
+    [TestMethod]
+    public void Reports_a_link_carrying_both_forms_outside_the_copy_once()
+    {
+        RewriteContext context = RewriteFixture.Context();
+        string value =
+            $$"""[{"name":"Both","udi":"{{RewriteFixture.Udi(RewriteFixture.Outside)}}","type":"document","unique":"{{RewriteFixture.Outside}}"}]""";
+
+        Assert.IsNull(_rewriter.Rewrite(value, context));
+        Assert.AreEqual(RewriteFixture.Outside, Assert.ContainsSingle(context.ExternalReferences).TargetKey);
     }
 
     [TestMethod]

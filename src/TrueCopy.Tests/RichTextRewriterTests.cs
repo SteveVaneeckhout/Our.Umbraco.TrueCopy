@@ -153,4 +153,78 @@ public class RichTextRewriterTests
         Assert.IsNotNull(result);
         Assert.Contains(LocalLink(RewriteFixture.Copy), result);
     }
+
+    [TestMethod]
+    public void A_greater_than_sign_in_an_attribute_does_not_hide_the_type_that_follows()
+    {
+        // Ending the tag at the first ">" would lose type="media" and report a media link as a document
+        // link left pointing outside the copy - the one thing the report must never claim.
+        RewriteContext context = RewriteFixture.Context();
+        string markup = $"<a href=\"/{LocalLink(Guid.NewGuid())}\" title=\"Prices > 100\" type=\"media\">Go</a>";
+
+        Assert.IsNull(_rewriter.Rewrite(Envelope(markup), context));
+        Assert.IsEmpty(context.ExternalReferences);
+    }
+
+    [TestMethod]
+    public void A_greater_than_sign_in_an_attribute_does_not_hide_the_href_that_follows()
+    {
+        RewriteContext context = RewriteFixture.Context();
+        string markup = $"<a title=\"Prices > 100\" href=\"/{LocalLink(RewriteFixture.Original)}\" type=\"document\">Go</a>";
+
+        string? result = _rewriter.Rewrite(Envelope(markup), context);
+
+        Assert.IsNotNull(result);
+        Assert.Contains(LocalLink(RewriteFixture.Copy), MarkupOf(result));
+        Assert.DoesNotContain(RewriteFixture.Original.ToString(), MarkupOf(result));
+        Assert.Contains("title=\"Prices > 100\"", MarkupOf(result));
+    }
+
+    [TestMethod]
+    [DataRow(" data-type=\"media\"")]
+    [DataRow(" title='type=\"media\"'")]
+    [DataRow(" data-type=\"media\" type=\"document\"")]
+    public void Only_the_tags_own_type_attribute_makes_it_a_media_link(string attributes)
+    {
+        RewriteContext context = RewriteFixture.Context();
+        string markup = $"<a href=\"/{LocalLink(RewriteFixture.Original)}\"{attributes}>Go</a>";
+
+        string? result = _rewriter.Rewrite(Envelope(markup), context);
+
+        Assert.IsNotNull(result);
+        Assert.Contains(LocalLink(RewriteFixture.Copy), MarkupOf(result));
+        Assert.AreEqual(1, context.RewrittenLinkCount);
+    }
+
+    [TestMethod]
+    public void An_unquoted_media_type_is_still_a_media_link()
+    {
+        RewriteContext context = RewriteFixture.Context();
+        string markup = $"<a href=\"/{LocalLink(Guid.NewGuid())}\" type=media>Go</a>";
+
+        Assert.IsNull(_rewriter.Rewrite(Envelope(markup), context));
+        Assert.IsEmpty(context.ExternalReferences);
+    }
+
+    [TestMethod]
+    public void Keeps_a_guid_without_hyphens_without_hyphens()
+    {
+        RewriteContext context = RewriteFixture.Context();
+
+        string? result = _rewriter.Rewrite(Envelope(Anchor(RewriteFixture.Original.ToString("N"))), context);
+
+        Assert.IsNotNull(result);
+        Assert.Contains(LocalLink(RewriteFixture.Copy.ToString("N")), MarkupOf(result));
+    }
+
+    [TestMethod]
+    [DataRow("{ not json")]
+    [DataRow("{\"markup\":42}")]
+    [DataRow("{\"markup\":\"<a href='{localLink:}'>x</a>\"}")]
+    [DataRow("{\"markup\":\"<a href='{localLink:not-a-guid}'>x</a>\"}")]
+    [DataRow("<a title=\"never closed href=\"/{localLink:11111111-1111-1111-1111-111111111111}\">x")]
+    [DataRow("<a href=\"/{localLink:11111111-1111-1111-1111-111111111111\">x</a>")]
+    public void Never_throws_on_a_value_it_cannot_read(string value)
+        => _rewriter.Rewrite(value, RewriteFixture.Context());
+
 }

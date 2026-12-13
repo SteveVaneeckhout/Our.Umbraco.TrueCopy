@@ -199,7 +199,14 @@ Two guards keep a translation honest, and both fail the build rather than the UI
 
 Counts are function entries (`(count: number) => …`) rather than an `(s)` suffix, so a language with
 different plural rules can express them. The number itself is rendered separately from the label, so
-a translation supplies only the noun.
+a translation supplies only the noun. Where a number does sit inside a sentence, the entry takes it
+twice: `count` to choose the plural, and `countText`, already formatted by `localize.number`, to
+print. Interpolating the raw number would skip the user's digit grouping.
+
+Dutch is registered as the bare `nl`, as core's own Dutch pack is. The registry loads a dictionary
+whose culture matches the user's language exactly or by its language part, so `nl` serves `nl`,
+`nl-NL` and `nl-BE` alike, while a dictionary registered as `nl-nl` is skipped for a user on plain
+`nl`.
 
 **The API's ProblemDetails** — `Resources/TrueCopyResources.resx`, plus one
 `TrueCopyResources.<culture>.resx` per language, which .NET builds into a satellite assembly. These
@@ -231,5 +238,10 @@ null, never throws), and the guard that an unmatched value returns `null` so not
 - The notification handler is a site-wide registration. It returns on its first line unless a TrueCopy
   operation is running, but it is on the code path of every copy in the installation.
 - Rewriting happens after the copy has been committed. If a rewrite fails, the copy still exists with
-  its original links — the failure is logged per property and the copy is never left half-written, but
-  it is not rolled back either.
+  its original links, and it is not rolled back. A property whose rewriter throws is logged and left as
+  it was, and the rest are still rewritten. If the rewrite as a whole cannot finish (an error outside a
+  rewriter, or a `ContentSavingNotification` handler elsewhere on the site cancelling the save), none
+  of the copies is changed. The request still succeeds, because the copy exists and an error would hide
+  it, and the result says `rewriteFailed`, which the editor sees as a warning in place of the counts.
+- The link count only includes links in values that were actually written back. Links a rewriter
+  resolved in a value that then failed, or was not saved, are taken back out.

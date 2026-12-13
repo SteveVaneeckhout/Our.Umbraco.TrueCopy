@@ -14,9 +14,10 @@ namespace Our.Umbraco.TrueCopy.Rewriting;
 ///     nesting can go as deep as the content model does.
 ///     <para>
 ///         <c>layout</c>, <c>expose</c>, and each block's <c>key</c>/<c>contentTypeKey</c> are never
-///         touched. Those keys identify blocks, not documents; <c>ContentService.Copy</c> deep-clones them
-///         unchanged, and the layout refers to them by value, so rewriting one would detach a block from
-///         its own layout entry.
+///         touched. Those keys identify blocks, not documents. Umbraco's copy gives the blocks new keys
+///         itself, consistently across <c>layout</c>, <c>contentData</c> and <c>settingsData</c>, before
+///         TrueCopy sees the value; the layout refers to them by value, so rewriting one here would detach
+///         a block from its own layout entry.
 ///     </para>
 /// </remarks>
 public sealed class BlockEditorRewriter : ILinkRewriter
@@ -102,13 +103,24 @@ public sealed class BlockEditorRewriter : ILinkRewriter
         var isJsonValue = valueNode is JsonValue value && value.TryGetValue(out string? _);
         string raw = isJsonValue ? valueNode.GetValue<string>() : valueNode.ToJsonString();
 
+        int rewrittenLinks = context.RewrittenLinkCount;
         string? rewritten = context.Rewriters.Rewrite(editorAlias, raw, context);
         if (rewritten is null)
         {
+            context.RollBackRewrittenLinks(rewrittenLinks);
             return false;
         }
 
-        property["value"] = isJsonValue ? JsonValue.Create(rewritten) : JsonRewriting.TryParse(rewritten);
+        // An inline JSON value has to come back as JSON. A (third-party) rewriter that returns anything
+        // else would otherwise have its output stored as a JSON null - the nested value silently gone.
+        JsonNode? replacement = isJsonValue ? JsonValue.Create(rewritten) : JsonRewriting.TryParse(rewritten);
+        if (replacement is null)
+        {
+            context.RollBackRewrittenLinks(rewrittenLinks);
+            return false;
+        }
+
+        property["value"] = replacement;
         return true;
     }
 
