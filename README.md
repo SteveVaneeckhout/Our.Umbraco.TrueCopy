@@ -134,6 +134,14 @@ to override a built-in rewriter.
   nothing can see inside it. That is what the interface above is for.
 - **Media, members, dictionary items and templates** are not rewritten.
 
+## Localization
+
+The dialog and the API's error messages are translated into Danish, Dutch, French, German, Italian,
+Norwegian (Bokmål), Polish, Spanish and Swedish, besides English. They follow each editor's
+*backoffice* language, not the browser's. Adding a language is one TypeScript file and one `.resx`
+file: see
+[docs/architecture.md](https://github.com/SteveVaneeckhout/Our.Umbraco.TrueCopy/blob/v17/main/docs/architecture.md#translating).
+
 ## Documentation
 
 - [Development setup](https://github.com/SteveVaneeckhout/Our.Umbraco.TrueCopy/blob/v17/main/docs/development.md) — clone, run, and work on the package

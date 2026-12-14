@@ -203,10 +203,10 @@ a translation supplies only the noun. Where a number does sit inside a sentence,
 twice: `count` to choose the plural, and `countText`, already formatted by `localize.number`, to
 print. Interpolating the raw number would skip the user's digit grouping.
 
-Dutch is registered as the bare `nl`, as core's own Dutch pack is. The registry loads a dictionary
-whose culture matches the user's language exactly or by its language part, so `nl` serves `nl`,
-`nl-NL` and `nl-BE` alike, while a dictionary registered as `nl-nl` is skipped for a user on plain
-`nl`.
+Every other language is registered by its bare language code, as core's own packs are: `nl`, not
+`nl-nl`. The registry loads a dictionary whose culture matches the user's language exactly or by its
+language part, so `nl` serves `nl`, `nl-NL` and `nl-BE` alike, while a dictionary registered as
+`nl-nl` is skipped for a user on plain `nl`.
 
 **The API's ProblemDetails** — `Resources/TrueCopyResources.resx`, plus one
 `TrueCopyResources.<culture>.resx` per language, which .NET builds into a satellite assembly. These

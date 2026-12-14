@@ -5,6 +5,13 @@ All notable changes to this project are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project
 adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+
+- Danish, French, German, Italian, Norwegian (Bokmål), Polish, Spanish and Swedish translations. The
+  API's error messages are translated too.
+
 ## [17.0.1] - 2026-12-13
 
 The Umbraco 17 LTS line, built from `v17/main`. It has the same fixes as 19.0.0.
