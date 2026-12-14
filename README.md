@@ -2,7 +2,7 @@
 
 [![NuGet](https://img.shields.io/nuget/v/Our.Umbraco.TrueCopy?logo=nuget)](https://www.nuget.org/packages/Our.Umbraco.TrueCopy)
 [![Downloads](https://img.shields.io/nuget/dt/Our.Umbraco.TrueCopy?logo=nuget)](https://www.nuget.org/packages/Our.Umbraco.TrueCopy)
-[![Umbraco 18](https://img.shields.io/badge/Umbraco-18-3544B1?logo=umbraco)](https://umbraco.com)
+[![Umbraco 19](https://img.shields.io/badge/Umbraco-19-3544B1?logo=umbraco)](https://umbraco.com)
 [![MIT](https://img.shields.io/badge/license-MIT-green)](https://github.com/SteveVaneeckhout/Our.Umbraco.TrueCopy/blob/main/LICENSE)
 
 **Copy a section of your site and have the links come with it.**
