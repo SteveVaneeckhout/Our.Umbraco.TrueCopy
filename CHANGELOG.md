@@ -7,6 +7,11 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+
+- Danish, French, German, Italian, Norwegian (Bokmål), Polish, Spanish and Swedish translations. The
+  API's error messages are translated too.
+
 ## [19.0.0] - 2026-12-13
 
 The Umbraco 19 line, built from `main` and pinned to `[19.0.0,20.0.0)`. Umbraco 18 carries on as the
