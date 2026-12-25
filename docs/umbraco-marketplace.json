@@ -28,6 +28,7 @@
   },
   "PackagesByAuthor": [
     "Our.Umbraco.ContentDashboard",
-    "Our.Umbraco.ErrorDashboard"
+    "Our.Umbraco.ErrorDashboard",
+    "Our.Umbraco.MailQueue"
   ]
 }
