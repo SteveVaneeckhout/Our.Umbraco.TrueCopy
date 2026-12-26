@@ -249,3 +249,9 @@ Version lives in `Directory.Build.props`. A published GitHub Release whose tag i
 packs with `-p:Version=` from the tag and pushes to NuGet using **trusted publishing** - an OIDC
 exchange, no API key. The nuget.org policy is keyed on the workflow **file name**, so `release.yml`
 must not be renamed. Bump `Client/public/umbraco-package.json` too, and add to `CHANGELOG.md`.
+
+**Check the Umbraco badge at the top of `README.md` before publishing the release.** It must name the
+Umbraco major this line targets, so update it when `main` moves to a new major. The README is packed
+into the NuGet package, and nuget.org and the Umbraco Marketplace show that packed copy, not the one on
+GitHub: a badge fixed after the release stays wrong there until the next one. TrueCopy 19.0.0 and
+19.1.0 both shipped with an Umbraco 18 badge this way.
